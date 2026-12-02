@@ -17,12 +17,12 @@ import (
 )
 
 func toSvgRGBA(c color.Color) string {
-	r, g, b, a := c.RGBA()
-	r, g, b, a = r>>8, g>>8, b>>8, a>>8
-	if a == 255 {
-		return optiSprintf("#%02X%02X%02X", r, g, b)
+	// SVG expects straight RGB channels even when the paint is translucent.
+	nrgba := color.NRGBAModel.Convert(c).(color.NRGBA)
+	if nrgba.A == 255 {
+		return optiSprintf("#%02X%02X%02X", nrgba.R, nrgba.G, nrgba.B)
 	}
-	return optiSprintf("rgba(%v,%v,%v,%f)", r, g, b, float64(a)/255)
+	return optiSprintf("rgba(%v,%v,%v,%f)", nrgba.R, nrgba.G, nrgba.B, float64(nrgba.A)/255)
 }
 
 func toSvgLength(l float64) string {

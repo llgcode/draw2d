@@ -8,6 +8,7 @@ package draw2dsvg
 
 import (
 	"encoding/xml"
+	"image/color"
 	"testing"
 )
 
@@ -105,4 +106,22 @@ func TestXml_ViewBox(t *testing.T) {
 	}
 	svg.ViewBox = "0 100 -10 -100"
 	t.Run("with viewBox", subtest)
+}
+
+func TestTranslucentFillAndStroke(t *testing.T) {
+	svg := NewSvg()
+	gc := NewGraphicContext(svg)
+	gc.SetFillColor(color.NRGBA{R: 255, A: 128})
+	gc.SetStrokeColor(color.RGBA{B: 128, A: 128})
+	gc.MoveTo(1, 1)
+	gc.LineTo(4, 4)
+	gc.FillStroke()
+
+	group := svg.Groups[0]
+	if got, want := group.Fill, "rgba(255,0,0,0.502)"; got != want {
+		t.Errorf("fill = %s, want %s", got, want)
+	}
+	if got, want := group.Stroke, "rgba(0,0,255,0.502)"; got != want {
+		t.Errorf("stroke = %s, want %s", got, want)
+	}
 }
