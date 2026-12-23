@@ -9,6 +9,7 @@ type DashVertexConverter struct {
 	dash           []float64
 	currentDash    int
 	dashOffset     float64
+	split          bool // a dash or gap of the current subpath has ended
 }
 
 func NewDashConverter(dash []float64, dashOffset float64, flattener Flattener) *DashVertexConverter {
@@ -29,14 +30,24 @@ func (dasher *DashVertexConverter) MoveTo(x, y float64) {
 	dasher.x, dasher.y = x, y
 	dasher.distance = dasher.dashOffset
 	dasher.currentDash = 0
+	dasher.split = false
+	// A negative offset starts in one of the dashes that come before the first one
+	for dasher.distance < 0 {
+		dasher.currentDash = (dasher.currentDash + len(dasher.dash) - 1) % len(dasher.dash)
+		dasher.distance += dasher.dash[dasher.currentDash]
+	}
 }
 
 func (dasher *DashVertexConverter) LineJoin() {
 	dasher.next.LineJoin()
 }
 
+// Close closes the path if it is shorter than the first dash. Otherwise only the
+// last dash is left to close, and that would connect its end to its own start.
 func (dasher *DashVertexConverter) Close() {
-	dasher.next.Close()
+	if !dasher.split {
+		dasher.next.Close()
+	}
 }
 
 func (dasher *DashVertexConverter) End() {
@@ -65,10 +76,13 @@ func (dasher *DashVertexConverter) lineTo(x, y float64) {
 		}
 		d = d - rest
 		dasher.x, dasher.y = lx, ly
+		dasher.distance = 0
+		dasher.split = true
 		dasher.currentDash = (dasher.currentDash + 1) % len(dasher.dash)
 		rest = dasher.dash[dasher.currentDash]
 	}
-	dasher.distance = d
+	// Add to the distance, as this line may not have reached the end of the dash (issue #95)
+	dasher.distance += d
 	if dasher.currentDash%2 == 0 {
 		// line
 		dasher.next.LineTo(x, y)

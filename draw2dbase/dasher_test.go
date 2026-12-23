@@ -4,6 +4,7 @@
 package draw2dbase
 
 import (
+	"reflect"
 	"testing"
 )
 
@@ -123,5 +124,89 @@ func TestDashVertexConverter_MoveTo(t *testing.T) {
 	// Check that currentDash is reset
 	if dasher.currentDash != 0 {
 		t.Error("MoveTo should reset currentDash to 0")
+	}
+}
+
+// dashRecorder records the start and the end of each dash.
+type dashRecorder struct {
+	dashes [][4]float64
+	x, y   float64 // start of the current dash
+	closed int
+}
+
+func (r *dashRecorder) MoveTo(x, y float64) { r.x, r.y = x, y }
+func (r *dashRecorder) LineTo(x, y float64) {
+	if x == r.x && y == r.y {
+		return
+	}
+	if n := len(r.dashes); n > 0 && r.dashes[n-1][0] == r.x && r.dashes[n-1][1] == r.y {
+		r.dashes = r.dashes[:n-1]
+	}
+	r.dashes = append(r.dashes, [4]float64{r.x, r.y, x, y})
+}
+func (r *dashRecorder) LineJoin() {}
+func (r *dashRecorder) Close()    { r.closed++ }
+func (r *dashRecorder) End()      {}
+
+// Test related to issue #95: lines that are shorter than a dash, as in a flattened curve
+func TestDashVertexConverter_ShortLines(t *testing.T) {
+	tests := []struct {
+		name   string
+		offset float64
+		want   [][4]float64
+	}{
+		{"no offset", 0, [][4]float64{{0, 0, 10, 0}, {15, 0, 25, 0}}},
+		{"offset", 2, [][4]float64{{0, 0, 8, 0}, {13, 0, 23, 0}, {28, 0, 29, 0}}},
+		{"negative offset in the gap", -2, [][4]float64{{2, 0, 12, 0}, {17, 0, 27, 0}}},
+		{"negative offset in the dash", -22, [][4]float64{{0, 0, 2, 0}, {7, 0, 17, 0}, {22, 0, 29, 0}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, step := range []float64{1, 3, 7, 12, 29} {
+				r := &dashRecorder{}
+				dasher := NewDashConverter([]float64{10, 5}, tt.offset, r)
+				dasher.MoveTo(0, 0)
+				dasher.LineTo(0, 0)
+				for x := step; x < 29; x += step {
+					dasher.LineTo(x, 0)
+				}
+				dasher.LineTo(29, 0)
+				dasher.End()
+
+				if !reflect.DeepEqual(r.dashes, tt.want) {
+					t.Errorf("lines of length %v: dashes = %v, want %v", step, r.dashes, tt.want)
+				}
+			}
+		})
+	}
+}
+
+func TestDashVertexConverter_CloseOnlyWithoutDashes(t *testing.T) {
+	tests := []struct {
+		name string
+		dash []float64
+		want int
+	}{
+		{"path shorter than the first dash", []float64{50, 5}, 1},
+		{"path split into dashes", []float64{15, 5}, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := &dashRecorder{}
+			dasher := NewDashConverter(tt.dash, 0, r)
+			dasher.MoveTo(0, 20)
+			dasher.LineTo(100, 20) // an earlier subpath with dashes
+			dasher.MoveTo(0, 0)
+			dasher.LineTo(10, 0)
+			dasher.LineTo(10, 10)
+			dasher.LineTo(0, 10)
+			dasher.LineTo(0, 0)
+			dasher.Close()
+			dasher.End()
+
+			if r.closed != tt.want {
+				t.Errorf("Close was passed on %d times, want %d", r.closed, tt.want)
+			}
+		})
 	}
 }
