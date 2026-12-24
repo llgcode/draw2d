@@ -101,6 +101,46 @@ func (t Transformer) End() {
 	t.Flattener.End()
 }
 
+// FillCloser closes each subpath with a line to its starting point, because the area
+// to fill is always closed, even if Close was not called on the path. Use it only
+// to fill: the stroke of an open path must stay open.
+type FillCloser struct {
+	Flattener      Flattener
+	startX, startY float64
+	started        bool
+}
+
+// NewFillCloser creates a FillCloser that sends the closed subpaths to flattener
+func NewFillCloser(flattener Flattener) *FillCloser {
+	return &FillCloser{Flattener: flattener}
+}
+
+func (f *FillCloser) MoveTo(x, y float64) {
+	f.startX, f.startY = x, y
+	f.started = true
+	f.Flattener.MoveTo(x, y)
+}
+
+func (f *FillCloser) LineTo(x, y float64) {
+	f.Flattener.LineTo(x, y)
+}
+
+func (f *FillCloser) LineJoin() {
+	f.Flattener.LineJoin()
+}
+
+func (f *FillCloser) Close() {
+	f.Flattener.Close()
+}
+
+func (f *FillCloser) End() {
+	if f.started {
+		f.Flattener.LineTo(f.startX, f.startY)
+		f.started = false
+	}
+	f.Flattener.End()
+}
+
 type SegmentedPath struct {
 	Points []float64
 }
