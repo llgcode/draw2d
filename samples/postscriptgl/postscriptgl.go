@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/go-gl/gl/v2.1/gl"
-	"github.com/go-gl/glfw/v3.1/glfw"
+	"github.com/go-gl/glfw/v3.3/glfw"
 	"github.com/llgcode/draw2d/draw2dgl"
 	"github.com/llgcode/ps"
 )
@@ -19,18 +19,24 @@ import (
 var postscriptContent string
 
 var (
-	width, height int
+	width, height int     // size of the framebuffer, in pixels
+	scale         float64 // pixels per unit of the window, 2 on a Retina display
 	rotate        int
 	window        *glfw.Window
 )
 
 func reshape(window *glfw.Window, w, h int) {
+	windowWidth, _ := window.GetSize()
+	if w == 0 || h == 0 || windowWidth == 0 {
+		return // the window is minimized
+	}
+	scale = float64(w) / float64(windowWidth)
 	gl.ClearColor(1, 1, 1, 1)
 	//fmt.Println(gl.GetString(gl.EXTENSIONS))
 	gl.Viewport(0, 0, int32(w), int32(h))         /* Establish viewing area to cover entire window. */
 	gl.MatrixMode(gl.PROJECTION)                  /* Start modifying the projection matrix. */
 	gl.LoadIdentity()                             /* Reset project matrix. */
-	gl.Ortho(0, float64(w), 0, float64(h), -1, 1) /* Map abstract coords directly to window coords. */
+	gl.Ortho(0, float64(w), 0, float64(h), -1, 1) /* Map abstract coords directly to pixels, draw2dgl paints one line per pixel row. */
 	gl.Scalef(1, -1, 1)                           /* Invert Y axis so increasing Y goes down. */
 	gl.Translatef(0, float32(-h), 0)              /* Shift origin up to upper-left corner. */
 	gl.Enable(gl.BLEND)
@@ -47,6 +53,7 @@ func display() {
 	gl.LineWidth(1)
 	gc := draw2dgl.NewGraphicContext(width, height)
 
+	gc.Scale(scale, scale)
 	gc.Translate(380, 400)
 	gc.Scale(1, -1)
 	rotate = (rotate + 1) % 360
@@ -83,7 +90,7 @@ func main() {
 	}
 
 	window.MakeContextCurrent()
-	window.SetSizeCallback(reshape)
+	window.SetFramebufferSizeCallback(reshape)
 	window.SetKeyCallback(onKey)
 
 	glfw.SwapInterval(1)
@@ -92,7 +99,8 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	reshape(window, 800, 800)
+	w, h := window.GetFramebufferSize()
+	reshape(window, w, h)
 	for !window.ShouldClose() {
 		display()
 		window.SwapBuffers()
