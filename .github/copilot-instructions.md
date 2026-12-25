@@ -15,7 +15,7 @@ draw2d is a Go 2D vector graphics library with multiple backends:
 ## Language and Conventions
 
 - All code, comments, commit messages, and documentation must be written in **English**.
-- The project uses **Go 1.20+** (see `go.mod`).
+- The project uses **Go 1.25+** (see `go.mod`).
 
 ## Code Style
 
