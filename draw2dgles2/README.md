@@ -1,12 +1,15 @@
 # draw2dgles2
 
-`draw2dgles2` draws draw2d graphics with OpenGL, using vertex buffers and shaders written for OpenGL ES 2.0. Unlike `draw2dgl`, it does not need the fixed-function pipeline of OpenGL 2.1, so it also works in a core profile context.
+`draw2dgles2` draws draw2d graphics with OpenGL, using vertex buffers and shaders. Unlike `draw2dgl`, it does not need the fixed-function pipeline of OpenGL 2.1. It works with OpenGL 3.2 and OpenGL ES 2.0, or later versions.
 
 ## Usage
 
-Create the OpenGL context first, with GLFW for example, and call `gl.Init()` from `github.com/go-gl/gl/v3.1/gles2`. Then:
+Create the OpenGL context first, with GLFW for example. On macOS, ask for a core profile. Then:
 
 ```go
+if err := draw2dgles2.Init(glfw.GetProcAddress); err != nil {
+	panic(err)
+}
 gc, err := draw2dgles2.NewGraphicContext(800, 600)
 if err != nil {
 	panic(err)
@@ -44,6 +47,5 @@ Drawing sets the blending function for colors with premultiplied alpha, and disa
 ## Limitations
 
 - Edges are antialiased only if the framebuffer is multisampled, for example with `glfw.WindowHint(glfw.Samples, 4)`.
-- The shaders are OpenGL ES 2.0, but the Go binding is the one for OpenGL ES 3.1: its `gl.Init()` fails if the driver lacks the functions of that version.
 - Each call to `DrawImage` sends the image to OpenGL again.
 - The size is fixed: create a new `GraphicContext` to change it.

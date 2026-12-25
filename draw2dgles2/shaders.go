@@ -3,17 +3,41 @@
 
 package draw2dgles2
 
-// The shaders are written in GLSL ES 1.00, the version of OpenGL ES 2.0
+// The shaders are written once for GLSL ES 1.00, the version of OpenGL ES 2.0, and for
+// GLSL 1.50, the version of OpenGL 3.2. The drivers of macOS do not accept the first one.
+// A header defines what differs: ATTRIBUTE, VARYING, TEXTURE and FRAG_COLOR.
+
+const (
+	vertexHeaderES = `#version 100
+#define ATTRIBUTE attribute
+#define VARYING varying
+`
+	fragmentHeaderES = `#version 100
+precision mediump float;
+#define VARYING varying
+#define TEXTURE texture2D
+#define FRAG_COLOR gl_FragColor
+`
+	vertexHeaderCore = `#version 150
+#define ATTRIBUTE in
+#define VARYING out
+`
+	fragmentHeaderCore = `#version 150
+#define VARYING in
+#define TEXTURE texture
+#define FRAG_COLOR fragColor
+out vec4 fragColor;
+`
+)
 
 // vertexShader and fragmentShader draw shapes, with a color for each vertex
-const vertexShader = `#version 100
-
-attribute vec2 position;
-attribute vec4 color;
+const vertexShader = `
+ATTRIBUTE vec2 position;
+ATTRIBUTE vec4 color;
 
 uniform mat4 projection;
 
-varying vec4 v_color;
+VARYING vec4 v_color;
 
 void main() {
     gl_Position = projection * vec4(position, 0.0, 1.0);
@@ -21,25 +45,22 @@ void main() {
 }
 `
 
-const fragmentShader = `#version 100
-precision mediump float;
-
-varying vec4 v_color;
+const fragmentShader = `
+VARYING vec4 v_color;
 
 void main() {
-    gl_FragColor = v_color;
+    FRAG_COLOR = v_color;
 }
 `
 
 // textureVertexShader and textureFragmentShader draw images
-const textureVertexShader = `#version 100
-
-attribute vec2 position;
-attribute vec2 texCoord;
+const textureVertexShader = `
+ATTRIBUTE vec2 position;
+ATTRIBUTE vec2 texCoord;
 
 uniform mat4 projection;
 
-varying vec2 v_texCoord;
+VARYING vec2 v_texCoord;
 
 void main() {
     gl_Position = projection * vec4(position, 0.0, 1.0);
@@ -47,14 +68,12 @@ void main() {
 }
 `
 
-const textureFragmentShader = `#version 100
-precision mediump float;
-
-varying vec2 v_texCoord;
+const textureFragmentShader = `
+VARYING vec2 v_texCoord;
 
 uniform sampler2D tex;
 
 void main() {
-    gl_FragColor = texture2D(tex, v_texCoord);
+    FRAG_COLOR = TEXTURE(tex, v_texCoord);
 }
 `

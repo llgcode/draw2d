@@ -109,7 +109,7 @@ There are more examples here: https://github.com/llgcode/draw2d/tree/master/samp
 
 Drawing on opengl is provided by two packages:
 - **draw2dgl**: needs OpenGL 2.1 and its fixed-function pipeline
-- **draw2dgles2**: uses vertex buffers and OpenGL ES 2.0 shaders, see its [README](draw2dgles2/README.md)
+- **draw2dgles2**: uses vertex buffers and shaders, with OpenGL 3.2 or OpenGL ES 2.0, see its [README](draw2dgles2/README.md)
 
 Testing
 -------

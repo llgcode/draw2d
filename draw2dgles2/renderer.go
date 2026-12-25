@@ -35,19 +35,28 @@ type renderer struct {
 }
 
 func newRenderer(width, height int) (*renderer, error) {
-	r := &renderer{width: width, height: height}
+	version, err := parseVersion(gl.GoStr(gl.GetString(gl.VERSION)))
+	if err != nil {
+		return nil, err
+	}
+	vertexHeader, fragmentHeader := vertexHeaderCore, fragmentHeaderCore
+	if version.es {
+		vertexHeader, fragmentHeader = vertexHeaderES, fragmentHeaderES
+	}
 
-	var err error
-	if r.program, err = createProgram(vertexShader, fragmentShader); err != nil {
+	r := &renderer{width: width, height: height}
+	if r.program, err = createProgram(vertexHeader+vertexShader, fragmentHeader+fragmentShader); err != nil {
 		return nil, fmt.Errorf("draw2dgles2: color program: %w", err)
 	}
-	if r.textureProgram, err = createProgram(textureVertexShader, textureFragmentShader); err != nil {
+	if r.textureProgram, err = createProgram(vertexHeader+textureVertexShader, fragmentHeader+textureFragmentShader); err != nil {
 		gl.DeleteProgram(r.program)
 		return nil, fmt.Errorf("draw2dgles2: texture program: %w", err)
 	}
 
 	// A vertex array object is required by the OpenGL core profiles
-	gl.GenVertexArrays(1, &r.vao)
+	if version.hasVertexArrays() {
+		gl.GenVertexArrays(1, &r.vao)
+	}
 	gl.GenBuffers(1, &r.vbo)
 	gl.GenBuffers(1, &r.ebo)
 
@@ -105,7 +114,9 @@ func (r *renderer) draw(program uint32, vertices []float32, indices []uint16, ve
 	gl.BlendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
 
 	gl.UseProgram(program)
-	gl.BindVertexArray(r.vao)
+	if r.vao != 0 {
+		gl.BindVertexArray(r.vao)
+	}
 	gl.BindBuffer(gl.ARRAY_BUFFER, r.vbo)
 	gl.BufferData(gl.ARRAY_BUFFER, len(vertices)*4, gl.Ptr(vertices), gl.STREAM_DRAW)
 	gl.BindBuffer(gl.ELEMENT_ARRAY_BUFFER, r.ebo)
@@ -122,7 +133,9 @@ func (r *renderer) draw(program uint32, vertices []float32, indices []uint16, ve
 
 	gl.DisableVertexAttribArray(position)
 	gl.DisableVertexAttribArray(other)
-	gl.BindVertexArray(0)
+	if r.vao != 0 {
+		gl.BindVertexArray(0)
+	}
 	gl.BindBuffer(gl.ARRAY_BUFFER, 0)
 	gl.UseProgram(0)
 }
@@ -192,7 +205,9 @@ func (r *renderer) clearRect(rect image.Rectangle, c color.Color) {
 }
 
 func (r *renderer) destroy() {
-	gl.DeleteVertexArrays(1, &r.vao)
+	if r.vao != 0 {
+		gl.DeleteVertexArrays(1, &r.vao)
+	}
 	gl.DeleteBuffers(1, &r.vbo)
 	gl.DeleteBuffers(1, &r.ebo)
 	gl.DeleteProgram(r.program)

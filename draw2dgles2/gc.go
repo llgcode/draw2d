@@ -29,6 +29,7 @@ type GraphicContext struct {
 }
 
 // NewGraphicContext creates a GraphicContext that draws in the current OpenGL context.
+// Init must have been called.
 // The point (width, height) is the bottom right corner of the viewport.
 func NewGraphicContext(width, height int) (*GraphicContext, error) {
 	renderer, err := newRenderer(width, height)

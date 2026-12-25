@@ -10,23 +10,24 @@ import (
 	"runtime"
 
 	gl "github.com/go-gl/gl/v3.1/gles2"
-	"github.com/go-gl/glfw/v3.1/glfw"
+	"github.com/go-gl/glfw/v3.3/glfw"
 	"github.com/llgcode/draw2d"
 	"github.com/llgcode/draw2d/draw2dgles2"
 	"github.com/llgcode/draw2d/draw2dkit"
 )
 
 var (
-	width, height  = 800, 600
-	rotate         int
-	redraw         = true
-	wantScreenshot = false
+	width, height     = 800, 600
+	fbWidth, fbHeight int // size of the framebuffer, in pixels
+	redraw            = true
+	wantScreenshot    = false
 )
 
 func reshape(window *glfw.Window, w, h int) {
+	// The size is in pixels, which are smaller than the units of the window on a Retina display
 	gl.Viewport(0, 0, int32(w), int32(h))
 
-	width, height = w, h
+	fbWidth, fbHeight = w, h
 	requestRedraw()
 }
 
@@ -98,12 +99,12 @@ func main() {
 	}
 
 	window.MakeContextCurrent()
-	window.SetSizeCallback(reshape)
+	window.SetFramebufferSizeCallback(reshape)
 	window.SetKeyCallback(onKey)
 
 	glfw.SwapInterval(1)
 
-	err = gl.Init()
+	err = draw2dgles2.Init(glfw.GetProcAddress)
 	if err != nil {
 		panic(err)
 	}
@@ -125,7 +126,8 @@ func main() {
 		Style:  draw2d.FontStyleBold | draw2d.FontStyleItalic,
 	})
 
-	reshape(window, width, height)
+	fw, fh := window.GetFramebufferSize()
+	reshape(window, fw, fh)
 
 	for !window.ShouldClose() {
 		if redraw {
@@ -164,6 +166,7 @@ func requestRedraw() {
 
 // saveScreenshot reads back the framebuffer and saves it as PNG
 func saveScreenshot(filename string) {
+	width, height := fbWidth, fbHeight
 	pixels := make([]uint8, width*height*4)
 	gl.ReadPixels(0, 0, int32(width), int32(height), gl.RGBA, gl.UNSIGNED_BYTE, gl.Ptr(&pixels[0]))
 
