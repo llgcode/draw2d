@@ -4,6 +4,7 @@
 package draw2dbase
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/llgcode/draw2d"
@@ -130,5 +131,24 @@ func TestDemuxFlattener(t *testing.T) {
 	}
 	if segPath1.Points[0] != 10 || segPath2.Points[0] != 10 {
 		t.Error("DemuxFlattener should dispatch correct values")
+	}
+}
+
+func TestFillCloser(t *testing.T) {
+	path := new(draw2d.Path)
+	path.MoveTo(1, 2)
+	path.LineTo(10, 2)
+	path.LineTo(10, 8)
+	path.MoveTo(20, 20)
+	path.LineTo(30, 20)
+
+	segPath := &SegmentedPath{}
+	closer := NewFillCloser(segPath)
+	Flatten(path, closer, 1)
+	Flatten(new(draw2d.Path), closer, 1) // an empty path adds nothing
+
+	want := []float64{1, 2, 10, 2, 10, 8, 1, 2, 20, 20, 30, 20, 20, 20}
+	if !reflect.DeepEqual(segPath.Points, want) {
+		t.Errorf("points = %v, want %v", segPath.Points, want)
 	}
 }
