@@ -101,3 +101,49 @@ func TestVectorDistance(t *testing.T) {
 		})
 	}
 }
+
+func TestLineStroker_Caps(t *testing.T) {
+	tests := []struct {
+		name       string
+		cap        draw2d.LineCap
+		close      bool
+		minX, maxX float64
+		corner     bool // the outline goes through the corner of a square cap
+	}{
+		{"butt", draw2d.ButtCap, false, 0, 10, false},
+		{"square", draw2d.SquareCap, false, -2, 12, true},
+		{"round", draw2d.RoundCap, false, -2, 12, false},
+		{"closed path has no caps", draw2d.SquareCap, true, 0, 10, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			segPath := &SegmentedPath{}
+			stroker := NewLineStroker(tt.cap, draw2d.RoundJoin, segPath)
+			stroker.HalfLineWidth = 2
+			// The second time checks that End resets the stroker
+			for i := 0; i < 2; i++ {
+				segPath.Points = nil
+				stroker.MoveTo(0, 0)
+				stroker.LineTo(10, 0)
+				if tt.close {
+					stroker.LineTo(0, 0)
+					stroker.Close()
+				}
+				stroker.End()
+
+				minX, maxX, corner := math.Inf(1), math.Inf(-1), false
+				for i := 0; i < len(segPath.Points); i += 2 {
+					x, y := segPath.Points[i], segPath.Points[i+1]
+					minX, maxX = math.Min(minX, x), math.Max(maxX, x)
+					corner = corner || (x == 12 && math.Abs(y) == 2)
+				}
+				if math.Abs(minX-tt.minX) > 1e-6 || math.Abs(maxX-tt.maxX) > 1e-6 {
+					t.Errorf("outline goes from x=%v to x=%v, want %v to %v", minX, maxX, tt.minX, tt.maxX)
+				}
+				if corner != tt.corner {
+					t.Errorf("square corner = %v, want %v", corner, tt.corner)
+				}
+			}
+		})
+	}
+}

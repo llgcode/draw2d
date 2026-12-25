@@ -1,8 +1,7 @@
 // Copyright 2010 The draw2d Authors. All rights reserved.
 // created: 07/02/2026 by draw2d contributors
 
-// This file contains tests that FAIL and expose real bugs.
-// These tests are not skipped so that you can see the actual failures.
+// This file contains regression tests for bugs that were reported on GitHub.
 
 package draw2d_test
 
@@ -15,15 +14,10 @@ import (
 	"github.com/llgcode/draw2d/draw2dimg"
 )
 
-// TestBugExposure_Issue181_FillingWithoutClose demonstrates the bug where
-// a path is not properly filled without calling Close().
+// TestBugExposure_Issue181_FillingWithoutClose checks that a path is filled
+// completely without calling Close(), and that its stroke stays open.
 //
 // Issue: https://github.com/llgcode/draw2d/issues/181
-//
-// HOW TO USE THIS TEST:
-// 1. Run this test - it will FAIL, demonstrating the bug
-// 2. Add gc.Close() before gc.FillStroke() - test will PASS
-// 3. This proves the bug exists and shows the workaround
 func TestBugExposure_Issue181_FillingWithoutClose(t *testing.T) {
 	// Create a test image
 	img := image.NewRGBA(image.Rect(0, 0, 400, 400))
@@ -42,42 +36,22 @@ func TestBugExposure_Issue181_FillingWithoutClose(t *testing.T) {
 	gc.MoveTo(300, 50)   // Top right
 	gc.LineTo(150, 286)  // Bottom
 	gc.LineTo(149, 113)  // Left side
-	// BUG: Not calling gc.Close() here!
-	
-	// This should fill the triangle, but it won't fill properly without Close()
+
 	gc.FillStroke()
 
-	// Save for visual inspection
-	draw2dimg.SaveToPngFile("/tmp/bug_issue_181_without_close.png", img)
-
-	// Test: Check if there's a stroke connecting the last point to the first
-	// The issue is that without Close(), the stroke from (149, 113) back to (300, 50) is missing
-	// Check a pixel that should be on that missing stroke line
-	// Approximately halfway between (149, 113) and (300, 50) would be around (225, 82)
-	testX, testY := 225, 82
-	pixel := img.At(testX, testY)
-	r, g, b, a := pixel.RGBA()
-
-	// Convert from 16-bit to 8-bit color values
-	r8, g8, b8, a8 := uint8(r>>8), uint8(g>>8), uint8(b>>8), uint8(a>>8)
-
-	// The pixel should be white (stroke color) if the line was drawn
-	tolerance := uint8(50)
-	isWhite := r8 > (255-tolerance) && g8 > (255-tolerance) && b8 > (255-tolerance)
-
-	if !isWhite {
-		t.Errorf("BUG EXPOSED - Issue #181: Triangle stroke not complete without Close()")
-		t.Errorf("Pixel at (%d, %d) on closing line is RGBA(%d, %d, %d, %d), expected white stroke",
-			testX, testY, r8, g8, b8, a8)
-		t.Errorf("The stroke from last point to first point is missing")
-		t.Errorf("WORKAROUND: Call gc.Close() before gc.FillStroke()")
-		t.Errorf("See: https://github.com/llgcode/draw2d/issues/181")
-		t.Errorf("Image saved to: /tmp/bug_issue_181_without_close.png")
+	red := color.RGBA{255, 0, 0, 255}
+	// Between the last point and the first one, the fill used to be missing here
+	if got := img.RGBAAt(225, 95); got != red {
+		t.Errorf("Pixel at (225, 95) inside the triangle is %v, want %v", got, red)
+	}
+	// On the line from the last point to the first one: only Close() strokes it
+	if got := img.RGBAAt(225, 82); got != red {
+		t.Errorf("Pixel at (225, 82) on the open side is %v, want %v without stroke", got, red)
 	}
 }
 
-// TestWorkaround_Issue181_FillingWithClose shows the workaround for Issue #181.
-// This test should PASS, demonstrating that Close() fixes the filling issue.
+// TestWorkaround_Issue181_FillingWithClose draws the same triangle with Close(),
+// which also strokes the line from the last point to the first one.
 func TestWorkaround_Issue181_FillingWithClose(t *testing.T) {
 	// Same setup as above
 	img := image.NewRGBA(image.Rect(0, 0, 400, 400))
@@ -93,7 +67,6 @@ func TestWorkaround_Issue181_FillingWithClose(t *testing.T) {
 	gc.LineTo(150, 286)
 	gc.LineTo(149, 113)
 	
-	// WORKAROUND: Call Close() to properly close the path
 	gc.Close()
 	
 	gc.FillStroke()
@@ -130,12 +103,10 @@ func TestWorkaround_Issue181_FillingWithClose(t *testing.T) {
 	}
 }
 
-// TestBugExposure_Issue155_LineCapVisualComparison demonstrates that SetLineCap
-// doesn't produce visually different results.
+// TestBugExposure_Issue155_LineCapVisualComparison checks that SetLineCap
+// changes how the end of a line is drawn.
 //
 // Issue: https://github.com/llgcode/draw2d/issues/155
-//
-// This test will FAIL if the line caps all look the same (which they likely do).
 func TestBugExposure_Issue155_LineCapVisualComparison(t *testing.T) {
 	width, height := 200, 100
 	lineY := 50
@@ -143,9 +114,9 @@ func TestBugExposure_Issue155_LineCapVisualComparison(t *testing.T) {
 	lineEndX := 150
 	lineWidth := 20.0
 	
-	// Test point: Check a pixel just beyond the line end
-	// Different caps should result in different pixel values here
-	testX := lineEndX + int(lineWidth/2) + 2
+	// Test point: beyond the line end, but inside the square cap,
+	// which extends the line by half its width
+	testX := lineEndX + int(lineWidth/4)
 
 	// Draw with ButtCap
 	imgButt := image.NewRGBA(image.Rect(0, 0, width, height))
@@ -178,24 +149,10 @@ func TestBugExposure_Issue155_LineCapVisualComparison(t *testing.T) {
 	rButt, _, _, _ := pixelButt.RGBA()
 	rSquare, _, _, _ := pixelSquare.RGBA()
 
-	// ButtCap should be white (no extension), SquareCap should be black (extended)
-	// But if the bug exists, they'll both be the same
-
-	buttIsWhite := rButt > 32768  // > 50% white
-	squareIsBlack := rSquare < 32768  // < 50% white (i.e., more black)
-
-	if buttIsWhite == squareIsBlack {
-		// They're different - this is expected behavior!
-		t.Logf("SUCCESS: Line caps appear to work differently")
-		t.Logf("ButtCap pixel at x=%d: %v (white=%v)", testX, rButt>>8, buttIsWhite)
-		t.Logf("SquareCap pixel at x=%d: %v (black=%v)", testX, rSquare>>8, squareIsBlack)
-	} else {
-		// They're the same - this is the bug!
-		t.Errorf("BUG EXPOSED - Issue #155: SetLineCap doesn't work")
-		t.Errorf("ButtCap and SquareCap produce same result at x=%d", testX)
-		t.Errorf("ButtCap pixel: %v (should be white/background)", rButt>>8)
-		t.Errorf("SquareCap pixel: %v (should be black/line color)", rSquare>>8)
-		t.Errorf("Expected ButtCap to NOT extend, SquareCap to extend beyond line end")
-		t.Errorf("See: https://github.com/llgcode/draw2d/issues/155")
+	if rButt != 0xffff {
+		t.Errorf("ButtCap pixel at x=%d is %v, want 255 (background)", testX, rButt>>8)
+	}
+	if rSquare != 0 {
+		t.Errorf("SquareCap pixel at x=%d is %v, want 0 (line color)", testX, rSquare>>8)
 	}
 }
