@@ -243,3 +243,24 @@ func TestDashVertexConverter_ExtremeOffsets(t *testing.T) {
 		})
 	}
 }
+
+// A pattern without length would never reach the end of the line.
+func TestDashVertexConverter_PatternWithoutLength(t *testing.T) {
+	for _, dash := range [][]float64{{}, {0}, {0, 0}} {
+		for _, offset := range []float64{0, 3, -3, math.Inf(-1)} {
+			r := &dashRecorder{}
+			dasher := NewDashConverter(dash, offset, r)
+			dasher.MoveTo(0, 0)
+			dasher.LineTo(10, 0)
+			dasher.LineTo(10, 10)
+			dasher.Close()
+			dasher.End()
+
+			// dashRecorder does not follow a solid line past a corner
+			want := [][4]float64{{0, 0, 10, 10}}
+			if !reflect.DeepEqual(r.dashes, want) || r.closed != 1 {
+				t.Errorf("dash %v, offset %v: dashes = %v, closed %d times, want a solid closed line", dash, offset, r.dashes, r.closed)
+			}
+		}
+	}
+}
