@@ -9,6 +9,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/llgcode/draw2d"
 	"github.com/llgcode/draw2d/draw2dkit"
 )
 
@@ -177,6 +178,88 @@ func TestGraphicContext_DrawImage(t *testing.T) {
 	gc := NewGraphicContext(img)
 	srcImg := image.NewRGBA(image.Rect(0, 0, 50, 50))
 	gc.DrawImage(srcImg)
+}
+
+// An image must land where the same transformation puts a vector shape (issue #39).
+func TestGraphicContext_DrawImage_SameTransformAsPath(t *testing.T) {
+	const w, h = 60, 30
+	colors := [4]color.RGBA{{255, 0, 0, 255}, {0, 255, 0, 255}, {0, 0, 255, 255}, {255, 255, 0, 255}}
+	// One color for each quadrant, to detect flips as well as misplacements
+	src := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			src.SetRGBA(x, y, colors[y/(h/2)*2+x/(w/2)])
+		}
+	}
+
+	tests := []struct {
+		name string
+		tr   draw2d.Matrix
+	}{
+		{"translate", draw2d.Matrix{1, 0, 0, 1, 70, 80}},
+		{"scale", draw2d.Matrix{2, 0, 0, 1.5, 20, 30}},
+		{"rotate", draw2d.Matrix{0.8, 0.6, -0.6, 0.8, 80, 60}},
+		{"rotate back", draw2d.Matrix{0.8, -0.6, 0.6, 0.8, 60, 90}},
+		{"quarter turn", draw2d.Matrix{0, 1, -1, 0, 100, 60}},
+		{"shear", draw2d.Matrix{1, 0, 0.7, 1, 50, 60}},
+		{"rotate and scale", draw2d.Matrix{1.6, 0.6, -1.2, 0.8, 70, 40}},
+	}
+	filters := map[string]ImageFilter{"linear": LinearFilter, "bilinear": BilinearFilter, "bicubic": BicubicFilter}
+	for _, tt := range tests {
+		for filterName, filter := range filters {
+			t.Run(tt.name+"/"+filterName, func(t *testing.T) {
+				got := image.NewRGBA(image.Rect(0, 0, 200, 200))
+				gc := NewGraphicContext(got)
+				gc.SetFilter(filter)
+				gc.SetMatrixTransform(tt.tr)
+				gc.DrawImage(src)
+
+				want := image.NewRGBA(got.Bounds())
+				gc = NewGraphicContext(want)
+				gc.SetMatrixTransform(tt.tr)
+				for i, c := range colors {
+					x, y := float64(i%2*w/2), float64(i/2*h/2)
+					gc.SetFillColor(c)
+					draw2dkit.Rectangle(gc, x, y, x+w/2, y+h/2)
+					gc.Fill()
+				}
+
+				// Edges are not smoothed the same way: compare the pixels whose
+				// neighbors all have the same color in the vector drawing.
+				compared := 0
+				for y := 3; y < 197; y++ {
+					for x := 3; x < 197; x++ {
+						c := want.RGBAAt(x, y)
+						if !uniformAround(want, x, y, 3) {
+							continue
+						}
+						if c.A != 0 {
+							compared++
+						}
+						if g := got.RGBAAt(x, y); g != c {
+							t.Fatalf("pixel (%d, %d): got %v, want %v", x, y, g, c)
+						}
+					}
+				}
+				if compared == 0 {
+					t.Fatal("no pixel of the image was compared")
+				}
+			})
+		}
+	}
+}
+
+// uniformAround reports whether all pixels at a distance of at most d have the same color
+func uniformAround(img *image.RGBA, x, y, d int) bool {
+	c := img.RGBAAt(x, y)
+	for j := y - d; j <= y+d; j++ {
+		for i := x - d; i <= x+d; i++ {
+			if img.RGBAAt(i, j) != c {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func TestSaveToPngFile(t *testing.T) {

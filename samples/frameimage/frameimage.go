@@ -47,7 +47,6 @@ func Draw(gc draw2d.GraphicContext, png string,
 	// Size of source image
 	sw, sh := float64(source.Bounds().Dx()), float64(source.Bounds().Dy())
 	// Draw image to fit in the frame
-	// TODO Seems to have a transform bug here on draw image
 	scale := math.Min((dw-margin*2)/sw, (dh-margin*2)/sh)
 	gc.Save()
 	gc.Translate((dw-sw*scale)/2, (dh-sh*scale)/2)
