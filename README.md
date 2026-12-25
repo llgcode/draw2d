@@ -108,10 +108,8 @@ func main() {
 There are more examples here: https://github.com/llgcode/draw2d/tree/master/samples
 
 Drawing on opengl is provided by two packages:
-- **draw2dgl**: Legacy OpenGL 2.1 backend (uses fixed-function pipeline)
-- **draw2dgles2**: Modern OpenGL ES 2.0+ backend (uses shaders and VBOs for better performance)
-
-See [draw2dgles2/README.md](draw2dgles2/README.md) for details on the modern OpenGL ES 2 backend.
+- **draw2dgl**: needs OpenGL 2.1 and its fixed-function pipeline
+- **draw2dgles2**: uses vertex buffers and OpenGL ES 2.0 shaders, see its [README](draw2dgles2/README.md)
 
 Testing
 -------

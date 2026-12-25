@@ -7,9 +7,4 @@ References:
 
 ## Note
 
-This backend uses OpenGL 2.1 with the legacy fixed-function pipeline.
-
-For a modern OpenGL ES 2.0+ compatible backend with better performance, see:
-**draw2dgles2** - A shader-based renderer with triangle-based rendering and VBOs.
-
-See [../draw2dgles2/README.md](../draw2dgles2/README.md) for details.
+This backend uses the fixed-function pipeline of OpenGL 2.1. [draw2dgles2](../draw2dgles2/README.md) uses shaders instead.

@@ -24,13 +24,7 @@ var (
 )
 
 func reshape(window *glfw.Window, w, h int) {
-	gl.ClearColor(1, 1, 1, 1)
 	gl.Viewport(0, 0, int32(w), int32(h))
-
-	// Enable blending for transparency
-	gl.Enable(gl.BLEND)
-	gl.BlendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
-	gl.Disable(gl.DEPTH_TEST)
 
 	width, height = w, h
 	requestRedraw()
@@ -38,6 +32,7 @@ func reshape(window *glfw.Window, w, h int) {
 
 func display(gc *draw2dgles2.GraphicContext) {
 	// Clear screen
+	gc.SetFillColor(color.White)
 	gc.Clear()
 
 	// Draw filled rectangle

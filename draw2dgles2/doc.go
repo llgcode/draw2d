@@ -1,15 +1,21 @@
 // Copyright 2010 The draw2d Authors. All rights reserved.
 // created: 11/02/2026 by Copilot
 
-// Package draw2dgles2 provides an efficient graphic context that can draw vector
-// graphics and text on OpenGL ES 2.0+ using modern shader-based rendering.
+// Package draw2dgles2 provides a graphic context that draws vector graphics, text
+// and images with OpenGL, using shaders written for OpenGL ES 2.0.
 //
-// This package provides a more efficient alternative to draw2dgl by using:
-//   - Shader-based rendering instead of legacy fixed-function pipeline
-//   - Vertex Buffer Objects (VBOs) for better performance
-//   - Triangle-based rendering for filled shapes (using ear-clipping triangulation)
-//   - Efficient batching to minimize draw calls
-//   - Texture atlases for glyph caching
+// Paths are cut into triangles by the CPU, collected, and drawn together when Flush
+// is called, so call Flush at the end of each frame:
 //
-// The implementation is compatible with OpenGL ES 2.0, OpenGL 3.0+, and WebGL.
+//	gc, err := draw2dgles2.NewGraphicContext(width, height)
+//	...
+//	gc.SetFillColor(color.White)
+//	gc.Clear()
+//	... // draw with gc
+//	gc.Flush()
+//
+// Edges are antialiased only if the framebuffer is multisampled.
+//
+// Drawing changes the OpenGL state: it sets the blending function and disables the
+// depth test and face culling.
 package draw2dgles2

@@ -3,9 +3,10 @@
 
 package draw2dgles2
 
-// VertexShader is the vertex shader for rendering primitives
-const VertexShader = `
-#version 100
+// The shaders are written in GLSL ES 1.00, the version of OpenGL ES 2.0
+
+// vertexShader and fragmentShader draw shapes, with a color for each vertex
+const vertexShader = `#version 100
 
 attribute vec2 position;
 attribute vec4 color;
@@ -20,9 +21,7 @@ void main() {
 }
 `
 
-// FragmentShader is the fragment shader for rendering primitives
-const FragmentShader = `
-#version 100
+const fragmentShader = `#version 100
 precision mediump float;
 
 varying vec4 v_color;
@@ -32,38 +31,30 @@ void main() {
 }
 `
 
-// TextureVertexShader is the vertex shader for textured rendering (text glyphs)
-const TextureVertexShader = `
-#version 100
+// textureVertexShader and textureFragmentShader draw images
+const textureVertexShader = `#version 100
 
 attribute vec2 position;
 attribute vec2 texCoord;
-attribute vec4 color;
 
 uniform mat4 projection;
 
 varying vec2 v_texCoord;
-varying vec4 v_color;
 
 void main() {
     gl_Position = projection * vec4(position, 0.0, 1.0);
     v_texCoord = texCoord;
-    v_color = color;
 }
 `
 
-// TextureFragmentShader is the fragment shader for textured rendering
-const TextureFragmentShader = `
-#version 100
+const textureFragmentShader = `#version 100
 precision mediump float;
 
 varying vec2 v_texCoord;
-varying vec4 v_color;
 
 uniform sampler2D tex;
 
 void main() {
-    float alpha = texture2D(tex, v_texCoord).r;
-    gl_FragColor = vec4(v_color.rgb, v_color.a * alpha);
+    gl_FragColor = texture2D(tex, v_texCoord);
 }
 `
