@@ -118,7 +118,7 @@ func TestLineStroker_Caps(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			segPath := &SegmentedPath{}
-			stroker := NewLineStroker(tt.cap, draw2d.RoundJoin, segPath)
+			stroker := NewLineStroker(tt.cap, draw2d.BevelJoin, segPath)
 			stroker.HalfLineWidth = 2
 			// The second time checks that End resets the stroker
 			for i := 0; i < 2; i++ {
@@ -126,6 +126,7 @@ func TestLineStroker_Caps(t *testing.T) {
 				stroker.MoveTo(0, 0)
 				stroker.LineTo(10, 0)
 				if tt.close {
+					stroker.LineJoin()
 					stroker.LineTo(0, 0)
 					stroker.Close()
 				}
@@ -145,5 +146,48 @@ func TestLineStroker_Caps(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestLineStroker_JoinWhenLineGoesBack(t *testing.T) {
+	for _, tt := range []struct {
+		join       draw2d.LineJoin
+		minX, maxX float64
+	}{
+		{draw2d.BevelJoin, 0, 10},
+		{draw2d.RoundJoin, -2, 12},
+		{draw2d.MiterJoin, 0, 10}, // over the miter limit
+	} {
+		path := new(draw2d.Path)
+		path.MoveTo(0, 0)
+		path.LineTo(10, 0)
+		path.Close()
+		segPath := &SegmentedPath{}
+		stroker := NewLineStroker(draw2d.ButtCap, tt.join, segPath)
+		stroker.HalfLineWidth = 2
+		Flatten(path, stroker, 1)
+
+		minX, maxX := math.Inf(1), math.Inf(-1)
+		for i := 0; i < len(segPath.Points); i += 2 {
+			minX, maxX = math.Min(minX, segPath.Points[i]), math.Max(maxX, segPath.Points[i])
+		}
+		if math.Abs(minX-tt.minX) > 1e-6 || math.Abs(maxX-tt.maxX) > 1e-6 {
+			t.Errorf("%v: outline goes from x=%v to x=%v, want %v to %v", tt.join, minX, maxX, tt.minX, tt.maxX)
+		}
+	}
+}
+
+func TestLineStroker_CurveStaysRoundWithMiterJoin(t *testing.T) {
+	// The segments of such a small arc make large angles
+	path := new(draw2d.Path)
+	path.ArcTo(0, 0, 0.5, 0.5, 0, math.Pi)
+	segPath := &SegmentedPath{}
+	stroker := NewLineStroker(draw2d.ButtCap, draw2d.MiterJoin, segPath)
+	stroker.HalfLineWidth = 20
+	Flatten(path, stroker, 1)
+	for i := 0; i < len(segPath.Points); i += 2 {
+		if d := math.Hypot(segPath.Points[i], segPath.Points[i+1]); d > 20.5+1e-6 {
+			t.Errorf("point %d of the outline is at %v from the center, want at most 20.5", i/2, d)
+		}
 	}
 }

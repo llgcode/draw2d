@@ -19,7 +19,8 @@ type Flattener interface {
 	MoveTo(x, y float64)
 	// LineTo Draw a line from the current position to the point (x, y)
 	LineTo(x, y float64)
-	// LineJoin use Round, Bevel or miter to join points
+	// LineJoin use Round, Bevel or miter to join points. It is called at the end of each
+	// line or curve of the path, but not between the segments that make up a curve.
 	LineJoin()
 	// Close add the most recent starting point to close the path to create a polygon
 	Close()
@@ -53,15 +54,18 @@ func Flatten(path *draw2d.Path, flattener Flattener, scale float64) {
 			TraceQuad(flattener, path.Points[i-2:], 0.5)
 			x, y = path.Points[i+2], path.Points[i+3]
 			flattener.LineTo(x, y)
+			flattener.LineJoin()
 			i += 4
 		case draw2d.CubicCurveToCmp:
 			TraceCubic(flattener, path.Points[i-2:], 0.5)
 			x, y = path.Points[i+4], path.Points[i+5]
 			flattener.LineTo(x, y)
+			flattener.LineJoin()
 			i += 6
 		case draw2d.ArcToCmp:
 			x, y = TraceArc(flattener, path.Points[i], path.Points[i+1], path.Points[i+2], path.Points[i+3], path.Points[i+4], path.Points[i+5], scale)
 			flattener.LineTo(x, y)
+			flattener.LineJoin()
 			i += 6
 		case draw2d.CloseCmp:
 			flattener.LineTo(startX, startY)

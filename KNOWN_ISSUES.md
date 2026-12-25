@@ -24,13 +24,15 @@ The user (in French) asked: "Je me demande si finalement tu n'as pas adapté cer
 
 ### 2. Issue #155: SetLineCap Does Not Work
 
-**Status:** ✅ Line caps FIXED for `draw2dimg` and `draw2dgl`. `SetLineJoin()` still has no effect there.
+**Status:** ✅ Line caps and line joins (Issue #27) FIXED for `draw2dimg`, `draw2dgl` and `draw2dgles2`
 
-**Test:** `TestBugExposure_Issue155_LineCapVisualComparison`
+**Test:** `TestBugExposure_Issue155_LineCapVisualComparison`, `TestLineJoin` (in draw2dimg package)
 
 - `ButtCap`: the line ends flush with the endpoint
 - `SquareCap`: the line extends Width/2 beyond the endpoint with a flat end
 - `RoundCap` (the default): the line extends Width/2 with a semicircular end
+
+`SetLineJoin()` accepts `BevelJoin`, `RoundJoin` (the default) and `MiterJoin`. A miter longer than 10 times the line width becomes a bevel, as in PDF.
 
 **Issue Link:** https://github.com/llgcode/draw2d/issues/155
 
@@ -38,13 +40,13 @@ The user (in French) asked: "Je me demande si finalement tu n'as pas adapté cer
 
 ### 3. Issue #171: Text Stroke LineCap and LineJoin
 
-**Status:** ⚠️ Not checked again since line caps were fixed (Issue #155)
+**Status:** ⚠️ Not checked again since line caps (Issue #155) and line joins (Issue #27) were fixed
 
 **Test:** `TestIssue171_TextStrokeLineCap` (skipped - requires visual inspection)
 
 **Description:** When stroking text (using `StrokeStringAt`), the strokes on letters like "i" and "t" don't fully connect, appearing disconnected.
 
-**Root Cause:** Related to Issue #155. Line caps now work, but `SetLineJoin()` still has no effect on images.
+**Root Cause:** Related to Issue #155. Line caps and line joins now work.
 
 **Issue Link:** https://github.com/llgcode/draw2d/issues/171
 
