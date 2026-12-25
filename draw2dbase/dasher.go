@@ -3,6 +3,8 @@
 
 package draw2dbase
 
+import "math"
+
 type DashVertexConverter struct {
 	next           Flattener
 	x, y, distance float64
@@ -12,7 +14,24 @@ type DashVertexConverter struct {
 	split          bool // a dash or gap of the current subpath has ended
 }
 
+// NewDashConverter returns a Flattener that splits lines into dashes. The line is
+// solid if the pattern has no length. An offset that is infinite or not a number
+// is ignored.
 func NewDashConverter(dash []float64, dashOffset float64, flattener Flattener) *DashVertexConverter {
+	length := 0.0
+	for _, d := range dash {
+		length += d
+	}
+	// The dashes are followed one at a time, so keep the offset within one pattern
+	dashOffset = math.Mod(dashOffset, length)
+	if math.IsNaN(dashOffset) {
+		dashOffset = 0
+	}
+	if length <= 0 {
+		// The end of the line would never be reached: use a single endless dash
+		dash, dashOffset = []float64{math.Inf(1)}, 0
+	}
+
 	var dasher DashVertexConverter
 	dasher.dash = dash
 	dasher.currentDash = 0
