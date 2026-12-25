@@ -25,7 +25,7 @@ jobs:
       run: go mod tidy
 
     - name: Build
-      run: go build -v . ./draw2dbase ./draw2dimg ./draw2dkit ./draw2dpdf ./draw2dsvg
+      run: go build -v . ./draw2dbase ./draw2dimg ./draw2dkit ./draw2dpdf ./draw2dsvg ./draw2dgles2/internal/tessellate
       
     - name: Test
-      run: go test -v . ./draw2dbase ./draw2dimg ./draw2dkit ./draw2dpdf ./draw2dsvg
+      run: go test -v . ./draw2dbase ./draw2dimg ./draw2dkit ./draw2dpdf ./draw2dsvg ./draw2dgles2/internal/tessellate

@@ -4,3 +4,7 @@ References:
 * http://http.developer.nvidia.com/GPUGems3/gpugems3_ch25.html
 * http://research.microsoft.com/en-us/um/people/cloop/loopblinn05.pdf
 * https://github.com/openframeworks/openFrameworks/issues/1190
+
+## Note
+
+This backend uses the fixed-function pipeline of OpenGL 2.1. [draw2dgles2](../draw2dgles2/README.md) uses shaders instead.
