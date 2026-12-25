@@ -54,6 +54,9 @@ const (
 )
 
 // NewGraphicContext creates a new Graphic context from an image.
+// Coordinates are those of the image: when its bounds do not start at (0, 0),
+// as with an image returned by SubImage, the top left corner is at
+// img.Bounds().Min and drawing is clipped to img.Bounds().
 func NewGraphicContext(img draw.Image) *GraphicContext {
 
 	var painter Painter
@@ -68,14 +71,13 @@ func NewGraphicContext(img draw.Image) *GraphicContext {
 
 // NewGraphicContextWithPainter creates a new Graphic context from an image and a Painter (see Freetype-go)
 func NewGraphicContextWithPainter(img draw.Image, painter Painter) *GraphicContext {
-	width, height := img.Bounds().Dx(), img.Bounds().Dy()
 	dpi := 92
 	gc := &GraphicContext{
 		draw2dbase.NewStackGraphicContext(),
 		img,
 		painter,
-		raster.NewRasterizer(width, height),
-		raster.NewRasterizer(width, height),
+		newRasterizer(img.Bounds()),
+		newRasterizer(img.Bounds()),
 		draw2d.GetGlobalFontCache(),
 		draw2dbase.NewGlyphCache(),
 		&truetype.GlyphBuf{},
@@ -92,8 +94,8 @@ func (gc *GraphicContext) GetDPI() int {
 
 // Clear fills the current canvas with a default transparent color
 func (gc *GraphicContext) Clear() {
-	width, height := gc.img.Bounds().Dx(), gc.img.Bounds().Dy()
-	gc.ClearRect(0, 0, width, height)
+	b := gc.img.Bounds()
+	gc.ClearRect(b.Min.X, b.Min.Y, b.Max.X, b.Max.Y)
 }
 
 // ClearRect fills the current canvas with a default transparent color at the specified rectangle
@@ -313,7 +315,7 @@ func (gc *GraphicContext) Stroke(paths ...*draw2d.Path) {
 	paths = append(paths, gc.Current.Path)
 	gc.strokeRasterizer.UseNonZeroWinding = true
 
-	stroker := draw2dbase.NewLineStroker(gc.Current.Cap, gc.Current.Join, draw2dbase.Transformer{Tr: gc.Current.Tr, Flattener: FtLineBuilder{Adder: gc.strokeRasterizer}})
+	stroker := draw2dbase.NewLineStroker(gc.Current.Cap, gc.Current.Join, draw2dbase.Transformer{Tr: gc.Current.Tr, Flattener: newLineBuilder(gc.strokeRasterizer)})
 	stroker.HalfLineWidth = gc.Current.LineWidth / 2
 
 	var liner draw2dbase.Flattener
@@ -335,7 +337,7 @@ func (gc *GraphicContext) Fill(paths ...*draw2d.Path) {
 	gc.fillRasterizer.UseNonZeroWinding = gc.Current.FillRule == draw2d.FillRuleWinding
 
 	/**** first method ****/
-	flattener := draw2dbase.NewFillCloser(draw2dbase.Transformer{Tr: gc.Current.Tr, Flattener: FtLineBuilder{Adder: gc.fillRasterizer}})
+	flattener := draw2dbase.NewFillCloser(draw2dbase.Transformer{Tr: gc.Current.Tr, Flattener: newLineBuilder(gc.fillRasterizer)})
 	for _, p := range paths {
 		draw2dbase.Flatten(p, flattener, gc.Current.Tr.GetScale())
 	}
@@ -349,9 +351,9 @@ func (gc *GraphicContext) FillStroke(paths ...*draw2d.Path) {
 	gc.fillRasterizer.UseNonZeroWinding = gc.Current.FillRule == draw2d.FillRuleWinding
 	gc.strokeRasterizer.UseNonZeroWinding = true
 
-	flattener := draw2dbase.NewFillCloser(draw2dbase.Transformer{Tr: gc.Current.Tr, Flattener: FtLineBuilder{Adder: gc.fillRasterizer}})
+	flattener := draw2dbase.NewFillCloser(draw2dbase.Transformer{Tr: gc.Current.Tr, Flattener: newLineBuilder(gc.fillRasterizer)})
 
-	stroker := draw2dbase.NewLineStroker(gc.Current.Cap, gc.Current.Join, draw2dbase.Transformer{Tr: gc.Current.Tr, Flattener: FtLineBuilder{Adder: gc.strokeRasterizer}})
+	stroker := draw2dbase.NewLineStroker(gc.Current.Cap, gc.Current.Join, draw2dbase.Transformer{Tr: gc.Current.Tr, Flattener: newLineBuilder(gc.strokeRasterizer)})
 	stroker.HalfLineWidth = gc.Current.LineWidth / 2
 
 	var liner draw2dbase.Flattener
