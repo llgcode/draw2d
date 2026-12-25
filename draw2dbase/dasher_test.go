@@ -4,6 +4,7 @@
 package draw2dbase
 
 import (
+	"math"
 	"reflect"
 	"testing"
 )
@@ -206,6 +207,38 @@ func TestDashVertexConverter_CloseOnlyWithoutDashes(t *testing.T) {
 
 			if r.closed != tt.want {
 				t.Errorf("Close was passed on %d times, want %d", r.closed, tt.want)
+			}
+		})
+	}
+}
+
+// An offset is reduced to one length of the pattern. Following it dash by dash
+// takes too long when it is huge, and never ends when it is infinite.
+func TestDashVertexConverter_ExtremeOffsets(t *testing.T) {
+	noOffset := [][4]float64{{0, 0, 10, 0}, {15, 0, 25, 0}}
+	tests := []struct {
+		name   string
+		offset float64
+		want   [][4]float64
+	}{
+		{"huge", 15e17, noOffset},
+		{"huge negative", -15e17, noOffset},
+		{"huge, in the dash", 15*(1<<48) + 2, [][4]float64{{0, 0, 8, 0}, {13, 0, 23, 0}, {28, 0, 29, 0}}},
+		{"huge negative, in the gap", -15*(1<<48) - 2, [][4]float64{{2, 0, 12, 0}, {17, 0, 27, 0}}},
+		{"infinite", math.Inf(1), noOffset},
+		{"negative infinite", math.Inf(-1), noOffset},
+		{"not a number", math.NaN(), noOffset},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := &dashRecorder{}
+			dasher := NewDashConverter([]float64{10, 5}, tt.offset, r)
+			dasher.MoveTo(0, 0)
+			dasher.LineTo(29, 0)
+			dasher.End()
+
+			if !reflect.DeepEqual(r.dashes, tt.want) {
+				t.Errorf("dashes = %v, want %v", r.dashes, tt.want)
 			}
 		})
 	}

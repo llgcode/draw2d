@@ -3,6 +3,8 @@
 
 package draw2dbase
 
+import "math"
+
 type DashVertexConverter struct {
 	next           Flattener
 	x, y, distance float64
@@ -16,9 +18,23 @@ func NewDashConverter(dash []float64, dashOffset float64, flattener Flattener) *
 	var dasher DashVertexConverter
 	dasher.dash = dash
 	dasher.currentDash = 0
-	dasher.dashOffset = dashOffset
+	dasher.dashOffset = reduceDashOffset(dash, dashOffset)
 	dasher.next = flattener
 	return &dasher
+}
+
+// reduceDashOffset returns the equivalent offset that is shorter than the pattern,
+// with the same sign. An offset that is infinite or not a number is ignored.
+func reduceDashOffset(dash []float64, dashOffset float64) float64 {
+	length := 0.0
+	for _, d := range dash {
+		length += d
+	}
+	offset := math.Mod(dashOffset, length)
+	if math.IsNaN(offset) {
+		return 0
+	}
+	return offset
 }
 
 func (dasher *DashVertexConverter) LineTo(x, y float64) {
