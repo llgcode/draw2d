@@ -122,6 +122,17 @@ func TestTranslucentColors(t *testing.T) {
 			"fill 1.000 0.000 0.000 alpha 0.200",
 			"stroke 0.000 0.000 1.000 alpha 0.200",
 		}},
+		{"translucent stroke only", func(gc *draw2dpdf.GraphicContext, _ *gofpdf.Fpdf) {
+			gc.SetFillColor(color.Black)
+			gc.SetStrokeColor(red)
+			rectangle(gc)
+			gc.FillStroke()
+			gc.FillStringAt("opaque", 10, 100)
+		}, []string{
+			"fill 0.000 alpha 1.000",
+			"stroke 1.000 0.000 0.000 alpha 0.200",
+			"text 0.000 alpha 1.000",
+		}},
 		{"text", func(gc *draw2dpdf.GraphicContext, _ *gofpdf.Fpdf) {
 			fill(gc, red)
 			gc.SetFillColor(color.Black)
@@ -156,6 +167,30 @@ func TestTranslucentColors(t *testing.T) {
 			"fill 1.000 0.000 0.000 alpha 0.200",
 			"fill 0.000 alpha 1.000",
 			"fill 0.000 alpha 1.000",
+		}},
+		{"alpha set on the pdf before Restore", func(gc *draw2dpdf.GraphicContext, pdf *gofpdf.Fpdf) {
+			gc.SetFillColor(color.Black)
+			gc.Save()
+			pdf.SetAlpha(0.2, "Normal")
+			gc.FillStringAt("inside", 10, 100)
+			gc.Restore()
+			fill(gc, red)
+			fill(gc, color.Black)
+			gc.FillStringAt("after", 10, 120)
+		}, []string{
+			"text 0.000 alpha 0.200",
+			"fill 1.000 0.000 0.000 alpha 0.200",
+			"fill 0.000 alpha 1.000",
+			"text 0.000 alpha 1.000",
+		}},
+		{"alpha set on the pdf before a new page", func(gc *draw2dpdf.GraphicContext, pdf *gofpdf.Fpdf) {
+			pdf.SetAlpha(0.2, "Normal")
+			pdf.AddPage()
+			fill(gc, color.Black)
+			gc.FillStringAt("after", 10, 120)
+		}, []string{
+			"fill 0.000 alpha 1.000",
+			"text 0.000 alpha 1.000",
 		}},
 		{"new page", func(gc *draw2dpdf.GraphicContext, pdf *gofpdf.Fpdf) {
 			fill(gc, red)

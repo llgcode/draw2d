@@ -244,18 +244,21 @@ const alphaMax = 0xFFFF
 // It has to be set back after each drawing: it applies to text and images too,
 // and gofpdf does not know that Restore and a new page reset it in the pdf.
 func (gc *GraphicContext) setAlpha(alpha uint32) (reset func()) {
-	a := float64(alpha) / alphaMax
 	current, blendMode := gc.pdf.GetAlpha()
-	if a == current {
-		return func() {}
-	}
-	gc.pdf.SetAlpha(a, blendMode)
+	gc.pdf.SetAlpha(float64(alpha)/alphaMax, blendMode)
 	return func() { gc.pdf.SetAlpha(current, blendMode) }
 }
 
 // draw fills and/or strokes paths
 func (gc *GraphicContext) draw(style string, alpha uint32, paths ...*draw2d.Path) {
-	defer gc.setAlpha(alpha)()
+	if current, _ := gc.pdf.GetAlpha(); alpha != alphaMax || current != 1 {
+		// between q and Q, the pdf goes back to the alpha it really had, which
+		// is not always the one gofpdf knows. Text can't do the same, it may
+		// start a new page before Q.
+		gc.pdf.TransformBegin()
+		defer gc.pdf.TransformEnd()
+		defer gc.setAlpha(alpha)()
+	}
 	paths = append(paths, gc.Current.Path)
 	for _, p := range paths {
 		ConvertPath(p, gc.pdf)
