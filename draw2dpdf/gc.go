@@ -24,8 +24,7 @@ import (
 
 const (
 	// DPI of a pdf document is fixed at 72.
-	DPI  = 72
-	c255 = 255.0 / 65535.0
+	DPI = 72
 )
 
 var (
@@ -57,10 +56,17 @@ func NewPdf(orientationStr, unitStr, sizeStr string) *gofpdf.Fpdf {
 	return pdf
 }
 
-// rgb converts a color (used by draw2d) into 3 int (used by gofpdf)
+// rgb converts a color (used by draw2d) into 3 int (used by gofpdf).
+// The channels of a color are multiplied by its alpha, gofpdf expects them
+// without it, as the alpha is set separately.
 func rgb(c color.Color) (int, int, int) {
-	r, g, b, _ := c.RGBA()
-	return int(float64(r) * c255), int(float64(g) * c255), int(float64(b) * c255)
+	r, g, b, a := c.RGBA()
+	if a == 0 || max(r, g, b) > a {
+		// not a valid color (see issue #150), take the channels as they are
+		a = alphaMax
+	}
+	straight := func(v uint32) int { return int((v*0xFF + a/2) / a) }
+	return straight(r), straight(g), straight(b)
 }
 
 // clearRect draws a white rectangle
@@ -162,6 +168,10 @@ func (gc *GraphicContext) CreateStringPath(text string, x, y float64) (cursor fl
 	w := right - left
 	h := bottom - top
 	// gc.pdf.SetXY(x, y-h) do not use this as y-h might be negative
+	// opaque text keeps an alpha that was set directly on the pdf
+	if _, _, _, alpha := gc.Current.FillColor.RGBA(); alpha != alphaMax {
+		defer gc.setAlpha(alpha)()
+	}
 	margin := gc.pdf.GetCellMargin()
 	gc.pdf.MoveTo(x-left-margin, y+top)
 	gc.pdf.CellFormat(w, h, text, "", 0, "BL", false, 0, "")
@@ -216,7 +226,8 @@ func (gc *GraphicContext) FillStroke(paths ...*draw2d.Path) {
 	}
 	_, _, _, alphaS := gc.Current.StrokeColor.RGBA()
 	_, _, _, alphaF := gc.Current.FillColor.RGBA()
-	if alphaS == alphaF {
+	// drawn in one step, a translucent stroke would hide the fill below it
+	if alphaS == alphaMax && alphaF == alphaMax {
 		gc.draw("FD"+rule, alphaF, paths...)
 	} else {
 		gc.draw("F"+rule, alphaF, paths...)
@@ -227,18 +238,27 @@ func (gc *GraphicContext) FillStroke(paths ...*draw2d.Path) {
 
 var logger = log.New(os.Stdout, "", log.Lshortfile)
 
-const alphaMax = float64(0xFFFF)
+const alphaMax = 0xFFFF
+
+// setAlpha sets the alpha of the pdf and returns a function that sets it back.
+// It has to be set back after each drawing: it applies to text and images too,
+// and gofpdf does not know that Restore and a new page reset it in the pdf.
+func (gc *GraphicContext) setAlpha(alpha uint32) (reset func()) {
+	a := float64(alpha) / alphaMax
+	current, blendMode := gc.pdf.GetAlpha()
+	if a == current {
+		return func() {}
+	}
+	gc.pdf.SetAlpha(a, blendMode)
+	return func() { gc.pdf.SetAlpha(current, blendMode) }
+}
 
 // draw fills and/or strokes paths
 func (gc *GraphicContext) draw(style string, alpha uint32, paths ...*draw2d.Path) {
+	defer gc.setAlpha(alpha)()
 	paths = append(paths, gc.Current.Path)
 	for _, p := range paths {
 		ConvertPath(p, gc.pdf)
-	}
-	a := float64(alpha) / alphaMax
-	current, blendMode := gc.pdf.GetAlpha()
-	if a != current {
-		gc.pdf.SetAlpha(a, blendMode)
 	}
 	gc.pdf.DrawPath(style)
 }
