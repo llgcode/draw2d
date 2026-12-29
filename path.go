@@ -211,7 +211,6 @@ func (path *Path) VerticalFlip() *Path {
 			j = j + 6
 		case ArcToCmp:
 			p.Points[j+1] = -p.Points[j+1]
-			p.Points[j+3] = -p.Points[j+3]
 			p.Points[j+4] = -p.Points[j+4] // start angle
 			p.Points[j+5] = -p.Points[j+5] // angle
 			j = j + 6

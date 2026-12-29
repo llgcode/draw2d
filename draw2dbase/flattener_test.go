@@ -63,6 +63,43 @@ func TestFlatten_WithClose(t *testing.T) {
 	}
 }
 
+// TestFlatten_CurveStart tests that a curve starts at the end of the previous
+// part of the path, also if that is an arc or a closed subpath.
+func TestFlatten_CurveStart(t *testing.T) {
+	before := map[string]func(p *draw2d.Path){
+		"line":  func(p *draw2d.Path) { p.MoveTo(5, 5); p.LineTo(20, 30) },
+		"arc":   func(p *draw2d.Path) { p.ArcTo(100, 100, 50, 30, 1, 2) },
+		"close": func(p *draw2d.Path) { p.MoveTo(20, 30); p.LineTo(90, 30); p.LineTo(90, 80); p.Close() },
+	}
+	curves := map[string]func(p *draw2d.Path){
+		"quad":  func(p *draw2d.Path) { p.QuadCurveTo(150, 20, 180, 160) },
+		"cubic": func(p *draw2d.Path) { p.CubicCurveTo(150, 20, 10, 90, 180, 160) },
+	}
+	flatten := func(parts ...func(p *draw2d.Path)) []float64 {
+		p := new(draw2d.Path)
+		for _, part := range parts {
+			part(p)
+		}
+		segPath := &SegmentedPath{}
+		Flatten(p, segPath, 1.0)
+		return segPath.Points
+	}
+	for beforeName, before := range before {
+		for curveName, curve := range curves {
+			t.Run(curveName+" after "+beforeName, func(t *testing.T) {
+				start := flatten(before)
+				x, y := start[len(start)-2], start[len(start)-1]
+				got := flatten(before, curve)[len(start):]
+				// the same curve on its own
+				want := flatten(func(p *draw2d.Path) { p.MoveTo(x, y) }, curve)[2:]
+				if !reflect.DeepEqual(got, want) {
+					t.Errorf("curve = %v, want %v", got, want)
+				}
+			})
+		}
+	}
+}
+
 func TestTransformer_Identity(t *testing.T) {
 	segPath := &SegmentedPath{}
 	tr := Transformer{
