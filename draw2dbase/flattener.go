@@ -51,13 +51,18 @@ func Flatten(path *draw2d.Path, flattener Flattener, scale float64) {
 			flattener.LineJoin()
 			i += 2
 		case draw2d.QuadCurveToCmp:
-			TraceQuad(flattener, path.Points[i-2:], 0.5)
+			// the previous points of the path are not always the current point, e.g. after an arc
+			quad := [6]float64{x, y}
+			copy(quad[2:], path.Points[i:i+4])
+			TraceQuad(flattener, quad[:], 0.5)
 			x, y = path.Points[i+2], path.Points[i+3]
 			flattener.LineTo(x, y)
 			flattener.LineJoin()
 			i += 4
 		case draw2d.CubicCurveToCmp:
-			TraceCubic(flattener, path.Points[i-2:], 0.5)
+			cubic := [8]float64{x, y}
+			copy(cubic[2:], path.Points[i:i+6])
+			TraceCubic(flattener, cubic[:], 0.5)
 			x, y = path.Points[i+4], path.Points[i+5]
 			flattener.LineTo(x, y)
 			flattener.LineJoin()
@@ -68,7 +73,8 @@ func Flatten(path *draw2d.Path, flattener Flattener, scale float64) {
 			flattener.LineJoin()
 			i += 6
 		case draw2d.CloseCmp:
-			flattener.LineTo(startX, startY)
+			x, y = startX, startY
+			flattener.LineTo(x, y)
 			flattener.Close()
 		}
 	}

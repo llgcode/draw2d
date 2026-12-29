@@ -236,6 +236,29 @@ func TestPathVerticalFlip_LastPoint(t *testing.T) {
 	}
 }
 
+func TestPathVerticalFlip_Arc(t *testing.T) {
+	p := new(Path)
+	p.ArcTo(100, 50, 40, 20, math.Pi/6, 2*math.Pi/3)
+	flipped := p.VerticalFlip()
+	// pointAt returns the point at a fraction f of the arc, which follows a MoveTo
+	pointAt := func(p *Path, f float64) (x, y float64) {
+		arc := p.Points[2:]
+		sin, cos := math.Sincos(arc[4] + f*arc[5])
+		return arc[0] + arc[2]*cos, arc[1] + arc[3]*sin
+	}
+	for _, f := range []float64{0, 0.25, 0.5, 1} {
+		x, y := pointAt(p, f)
+		flippedX, flippedY := pointAt(flipped, f)
+		if math.Abs(flippedX-x) > 1e-9 || math.Abs(flippedY+y) > 1e-9 {
+			t.Errorf("flipped point at %v of the arc = (%f, %f), want (%f, %f)", f, flippedX, flippedY, x, -y)
+		}
+	}
+	// the arc must still start where the path is
+	if x, y := pointAt(flipped, 0); math.Abs(flipped.Points[0]-x) > 1e-9 || math.Abs(flipped.Points[1]-y) > 1e-9 {
+		t.Errorf("flipped arc starts at (%f, %f), want (%f, %f)", x, y, flipped.Points[0], flipped.Points[1])
+	}
+}
+
 func TestPathMultipleSubpaths(t *testing.T) {
 	p := new(Path)
 	p.MoveTo(0, 0)
