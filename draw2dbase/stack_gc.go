@@ -17,6 +17,9 @@ var DefaultFontData = draw2d.FontData{Name: "luxi", Family: draw2d.FontFamilySan
 
 type StackGraphicContext struct {
 	Current *ContextStack
+
+	// fontIDs numbers the fonts given to SetFont
+	fontIDs map[*truetype.Font]int
 }
 
 type ContextStack struct {
@@ -33,7 +36,12 @@ type ContextStack struct {
 	FontSize    float64
 	FontData    draw2d.FontData
 
+	// Font is the font given to SetFont, or the last one loaded from FontData
 	Font *truetype.Font
+	// FontID is the number of the font given to SetFont, 0 if the font has to
+	// be loaded from FontData
+	FontID int
+
 	// fontSize and dpi are used to calculate scale. scale is the number of
 	// 26.6 fixed point units in 1 em.
 	Scale float64
@@ -41,8 +49,12 @@ type ContextStack struct {
 	Previous *ContextStack
 }
 
-// GetFontName gets the current FontData with fontSize as a string
+// GetFontName gets the current font with fontSize as a string. Glyph caches use
+// it as a key, so it is different for each font given to SetFont.
 func (cs *ContextStack) GetFontName() string {
+	if cs.FontID != 0 {
+		return fmt.Sprintf("%s#%d:%9.2f", cs.Font.Name(truetype.NameIDFontFullName), cs.FontID, cs.FontSize)
+	}
 	fontData := cs.FontData
 	return fmt.Sprintf("%s:%d:%d:%9.2f", fontData.Name, fontData.Family, fontData.Style, cs.FontSize)
 }
@@ -128,12 +140,51 @@ func (gc *StackGraphicContext) GetFontSize() float64 {
 	return gc.Current.FontSize
 }
 
+// SetFontData sets the font used to draw text. It replaces the one given to
+// SetFont.
 func (gc *StackGraphicContext) SetFontData(fontData draw2d.FontData) {
 	gc.Current.FontData = fontData
+	gc.Current.FontID = 0
 }
 
 func (gc *StackGraphicContext) GetFontData() draw2d.FontData {
 	return gc.Current.FontData
+}
+
+// SetFont sets the font used to draw text, without the font cache. It is used
+// instead of the FontData until the next call to SetFontData or SetFont(nil).
+func (gc *StackGraphicContext) SetFont(font *truetype.Font) {
+	gc.Current.Font = font
+	gc.Current.FontID = 0
+	if font == nil {
+		return
+	}
+	id, ok := gc.fontIDs[font]
+	if !ok {
+		if gc.fontIDs == nil {
+			gc.fontIDs = make(map[*truetype.Font]int)
+		}
+		id = len(gc.fontIDs) + 1
+		gc.fontIDs[font] = id
+	}
+	gc.Current.FontID = id
+}
+
+// LoadFont returns the font given to SetFont, or loads the one of the current
+// FontData from the cache. If the cache does not have it, DefaultFontData is
+// used.
+func (gc *StackGraphicContext) LoadFont(cache draw2d.FontCache) (*truetype.Font, error) {
+	if gc.Current.FontID != 0 {
+		return gc.Current.Font, nil
+	}
+	font, err := cache.Load(gc.Current.FontData)
+	if err != nil {
+		font, err = cache.Load(DefaultFontData)
+	}
+	if font != nil {
+		gc.Current.Font = font
+	}
+	return font, err
 }
 
 func (gc *StackGraphicContext) BeginPath() {
@@ -190,6 +241,7 @@ func (gc *StackGraphicContext) Save() {
 	context.Join = gc.Current.Join
 	context.Path = gc.Current.Path.Copy()
 	context.Font = gc.Current.Font
+	context.FontID = gc.Current.FontID
 	context.Scale = gc.Current.Scale
 	copy(context.Tr[:], gc.Current.Tr[:])
 	context.Previous = gc.Current

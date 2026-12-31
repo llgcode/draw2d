@@ -7,6 +7,7 @@ import (
 	"image"
 	"testing"
 
+	"github.com/golang/freetype/truetype"
 	"github.com/llgcode/draw2d"
 )
 
@@ -357,4 +358,53 @@ func TestStackGraphicContext_Close(t *testing.T) {
 	if len(p.Components) == 0 || p.Components[len(p.Components)-1] != draw2d.CloseCmp {
 		t.Error("Close should add CloseCmp")
 	}
+}
+
+// Test related to issue #93: SetFont had no effect
+func TestStackGraphicContext_SetFont(t *testing.T) {
+	loaded, first, second := new(truetype.Font), new(truetype.Font), new(truetype.Font)
+	cache := draw2d.NewFolderFontCache(t.TempDir())
+	cache.Store(DefaultFontData, loaded)
+	gc := NewStackGraphicContext()
+
+	check := func(step string, want *truetype.Font) {
+		t.Helper()
+		got, err := gc.LoadFont(cache)
+		if err != nil || got != want {
+			t.Errorf("%s: LoadFont = %p, %v, want %p", step, got, err, want)
+		}
+		if gc.Current.Font != want {
+			t.Errorf("%s: Current.Font = %p, want %p", step, gc.Current.Font, want)
+		}
+	}
+
+	check("no SetFont", loaded)
+	dataName := gc.GetFontName()
+
+	gc.SetFont(first)
+	check("SetFont", first)
+	firstName := gc.GetFontName()
+
+	gc.Save()
+	check("Save", first)
+	gc.SetFont(second)
+	check("second SetFont", second)
+	secondName := gc.GetFontName()
+	gc.Restore()
+	check("Restore", first)
+
+	// The names are the keys of the glyph cache
+	if firstName == dataName || secondName == dataName || firstName == secondName {
+		t.Errorf("font names should differ: %q, %q, %q", dataName, firstName, secondName)
+	}
+	if got := gc.GetFontName(); got != firstName {
+		t.Errorf("GetFontName = %q after Restore, want %q", got, firstName)
+	}
+
+	gc.SetFontData(DefaultFontData)
+	check("SetFontData", loaded)
+
+	gc.SetFont(first)
+	gc.SetFont(nil)
+	check("SetFont(nil)", loaded)
 }
