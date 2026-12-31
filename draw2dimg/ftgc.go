@@ -57,6 +57,9 @@ const (
 // Coordinates are those of the image: when its bounds do not start at (0, 0),
 // as with an image returned by SubImage, the top left corner is at
 // img.Bounds().Min and drawing is clipped to img.Bounds().
+// Any draw.Image is supported, *image.RGBA being the fastest. Colors are
+// converted to the color model of the image: with an *image.Paletted, each
+// pixel gets the closest color of the palette.
 func NewGraphicContext(img draw.Image) *GraphicContext {
 
 	var painter Painter
@@ -64,7 +67,7 @@ func NewGraphicContext(img draw.Image) *GraphicContext {
 	case *image.RGBA:
 		painter = raster.NewRGBAPainter(selectImage)
 	default:
-		panic("Image type not supported")
+		painter = newImagePainter(img)
 	}
 	return NewGraphicContextWithPainter(img, painter)
 }
