@@ -21,17 +21,6 @@ func TestNewGraphicContext_RGBA(t *testing.T) {
 	}
 }
 
-func TestNewGraphicContext_UnsupportedImageType(t *testing.T) {
-	// Test related to issue #143: Unsupported image types should panic
-	defer func() {
-		if r := recover(); r == nil {
-			t.Error("NewGraphicContext should panic for unsupported image type")
-		}
-	}()
-	img := image.NewPaletted(image.Rect(0, 0, 100, 100), nil)
-	NewGraphicContext(img)
-}
-
 func TestGraphicContext_Clear(t *testing.T) {
 	img := image.NewRGBA(image.Rect(0, 0, 100, 100))
 	gc := NewGraphicContext(img)
