@@ -1,91 +1,117 @@
 draw2d samples
 ==============
 
-Various samples for using draw2d
+Each sample is a package with a `Draw` function that works with the graphic context of any output. The [OpenGL samples](#opengl) are programs.
 
-Using the image backend
------------------------
+Drawing a sample on an image
+----------------------------
 
-The following Go code draws the android sample on a png image:
+The following program draws the android sample on a PNG image:
 
-```
+```go
 package main
 
-import "log"
-import "image"
-import "github.com/llgcode/draw2d/draw2dimg"
-import "github.com/llgcode/draw2d/samples/android"
+import (
+	"image"
+	"log"
 
-func main(){
+	"github.com/llgcode/draw2d/draw2dimg"
+	"github.com/llgcode/draw2d/samples/android"
+)
+
+func main() {
 	// Initialize the graphic context on an RGBA image
-	dest := image.NewRGBA(image.Rect(0, 0, 297, 210.0))
+	dest := image.NewRGBA(image.Rect(0, 0, 297, 210))
 	gc := draw2dimg.NewGraphicContext(dest)
-	// Draw Android logo
-	fn, err := android.Main(gc, "png")
-	if err != nil {
-		log.Printf("Drawing %q failed: %v", fn, err)
-		return
-	}
-	// Save to png
-	err = draw2dimg.SaveToPngFile(fn, dest)
-	if err != nil {
-		log.Printf("Saving %q failed: %v", fn, err)
-		return
-	}
 
-	log.Printf("Succesfully created %q", fn)
+	// Draw the droid
+	android.Draw(gc, 65, 0)
+
+	// Save to png
+	if err := draw2dimg.SaveToPngFile("android.png", dest); err != nil {
+		log.Fatal(err)
+	}
 }
 ```
 
-Using the pdf backend
----------------------
+Drawing a sample on a PDF document
+----------------------------------
 
-The following Go code draws the android sample on a pdf document:
+The following program draws the same sample on a PDF document:
 
-```
+```go
+package main
+
 import (
-	"image"
+	"log"
 
 	"github.com/llgcode/draw2d/draw2dpdf"
 	"github.com/llgcode/draw2d/samples/android"
 )
 
-function main(){}
+func main() {
 	// Initialize the graphic context on a pdf document
 	dest := draw2dpdf.NewPdf("L", "mm", "A4")
 	gc := draw2dpdf.NewGraphicContext(dest)
-	// Draw Android logo
-	fn, err := android.Main(gc, "png")
-	if err != nil {
-		t.Errorf("Drawing %q failed: %v", fn, err)
-		return
-	}
+
+	// Draw the droid
+	android.Draw(gc, 65, 0)
+
 	// Save to pdf
-	err = draw2dpdf.SaveToPdfFile(fn, dest)
-	if err != nil {
-		t.Errorf("Saving %q failed: %v", fn, err)
+	if err := draw2dpdf.SaveToPdfFile("android.pdf", dest); err != nil {
+		log.Fatal(err)
 	}
 }
 ```
 
+Samples
+-------
+
+| Sample | Shows |
+| --- | --- |
+| [android](android/android.go) | an Android robot, with arcs and rounded rectangles |
+| [frameimage](frameimage/frameimage.go) | an image centered, scaled and rotated in a frame |
+| [geometry](geometry/geometry.go) | paths, dashes, arcs, text, fill rules and transformations |
+| [gopher](gopher/gopher.go) | the left hand and ear of a gopher, converted from an SVG drawing |
+| [gopher2](gopher2/gopher2.go) | a gopher, converted from an SVG drawing |
+| [helloworld](helloworld/helloworld.go) | text in a rounded rectangle |
+| [line](line/line.go) | vertical lines, a cleared area and an ellipse |
+| [linecapjoin](linecapjoin/linecapjoin.go) | line caps and line joins |
+| [postscript](postscript/postscript.go) | a PostScript file, read with the [ps](https://github.com/llgcode/ps) package |
+
+The samples that draw text need the fonts of [resource/font](../resource/font): call `draw2d.SetFontFolder` with the path of this folder first.
+
+[appengine](appengine) is a server for the first version of Google App Engine. It does not build with the current tools.
+
+OpenGL
+------
+
+| Sample | Shows |
+| --- | --- |
+| [helloworldgl](helloworldgl/helloworldgl.go) | a rounded rectangle, with draw2dgl |
+| [helloworldgles2](helloworldgles2/helloworldgles2.go) | filled and stroked shapes, with draw2dgles2 |
+| [postscriptgl](postscriptgl/postscriptgl.go) | a PostScript file that rotates, with draw2dgl |
+
+Run them from their own folder, for example:
+
+```
+cd samples/postscriptgl
+go run .
+```
+
+Press Q or Escape to quit. See [Testing](../README.md#testing) for what they need to build.
+
 Testing
 -------
 
-These samples are run as tests from the root package folder `draw2d` by:
+The samples that are not programs are also run as tests, which write their results to the [output](../output) folder. From the root folder of the repository, run:
+
 ```
-go test ./...
+go test . ./draw2dpdf ./draw2dsvg
 ```
-Or if you want to run with test coverage:
-```
-go test -cover ./... | grep -v "no test"
-```
-The following files are responsible to run the image tests:
-```
-draw2d/test_test.go
-draw2d/samples_test.go
-```
-The following files are responsible to run the pdf tests:
-```
-draw2d/pdf/test_test.go
-draw2dpdf/samples_test.go
-```
+
+The tests are in these files:
+
+- images: `samples_test.go` and `test_test.go`
+- PDF: `draw2dpdf/samples_test.go` and `draw2dpdf/test_test.go`
+- SVG: `draw2dsvg/samples_test.go` and `draw2dsvg/test_test.go`

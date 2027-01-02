@@ -1,98 +1,114 @@
 // Copyright 2010 The draw2d Authors. All rights reserved.
 // created: 13/12/2010 by Laurent Le Goff
 
-// Package draw2d is a pure go 2D vector graphics library with support
-// for multiple output devices such as images (draw2d), pdf documents
-// (draw2dpdf) and opengl (draw2dgl), which can also be used on the
-// google app engine. It can be used as a pure go Cairo alternative.
+// Package draw2d is a 2D vector graphics library. The same drawing code can
+// produce images, pdf documents, svg files or OpenGL graphics.
+//
+// # Features
+//
+// Operations in draw2d include stroking and filling lines, arcs and Bézier
+// curves, with line caps, line joins and dashes, drawing images and text
+// rendering with truetype fonts. All drawing operations can be transformed
+// by affine transformations (scale, rotation, translation).
+//
+// Package draw2d follows the conventions of the [HTML Canvas 2D Context] for
+// coordinate system, angles, etc.
+//
+// # Backends
+//
+// Package draw2d defines the [GraphicContext] interface. Each backend has its
+// own package, which provides a graphic context:
+//
+//   - [github.com/llgcode/draw2d/draw2dimg] draws on images
+//   - [github.com/llgcode/draw2d/draw2dpdf] draws on pdf documents
+//   - [github.com/llgcode/draw2d/draw2dsvg] draws on svg files
+//   - [github.com/llgcode/draw2d/draw2dgl] draws with OpenGL 2.1 and its
+//     fixed-function pipeline
+//   - [github.com/llgcode/draw2d/draw2dgles2] draws with shaders, on
+//     OpenGL 3.2 or OpenGL ES 2.0
+//
+// The images, pdf and svg backends are written in pure Go. The OpenGL
+// backends need cgo.
+//
+// Package [github.com/llgcode/draw2d/draw2dkit] adds helpers to draw
+// rectangles, rounded rectangles, circles and ellipses with any of them.
+//
+// # Installation
+//
+// To add draw2d to your module, or to update it, run:
+//
+//	go get github.com/llgcode/draw2d@latest
+//
+// Then run "go mod tidy" each time you import another package of draw2d, to
+// add what it depends on.
+//
+// # Quick Start
+//
+// The following program draws a simple shape and saves it to an image file:
+//
+//	package main
+//
+//	import (
+//		"image"
+//		"image/color"
+//		"log"
+//
+//		"github.com/llgcode/draw2d"
+//		"github.com/llgcode/draw2d/draw2dimg"
+//	)
+//
+//	// draw works with the graphic context of any backend
+//	func draw(gc draw2d.GraphicContext) {
+//		// Set some properties
+//		gc.SetFillColor(color.RGBA{0x44, 0xff, 0x44, 0xff})
+//		gc.SetStrokeColor(color.RGBA{0x44, 0x44, 0x44, 0xff})
+//		gc.SetLineWidth(5)
+//
+//		// Draw a closed shape
+//		gc.BeginPath()    // Start a new path
+//		gc.MoveTo(10, 10) // Move to the first point of the path
+//		gc.LineTo(100, 50)
+//		gc.QuadCurveTo(100, 10, 10, 10)
+//		gc.Close()
+//		gc.FillStroke()
+//	}
+//
+//	func main() {
+//		// Initialize the graphic context on an RGBA image
+//		dest := image.NewRGBA(image.Rect(0, 0, 297, 210))
+//		draw(draw2dimg.NewGraphicContext(dest))
+//
+//		// Save to file
+//		if err := draw2dimg.SaveToPngFile("hello.png", dest); err != nil {
+//			log.Fatal(err)
+//		}
+//	}
+//
+// There are more examples in the [samples] folder.
+//
+// # Text
+//
+// Fonts are loaded from the folder given to [SetFontFolder]. The name of the
+// font file is made from the [FontData] by [FontFileName], unless
+// [SetFontNamer] sets another function. The pdf backend also needs a .json and
+// a .z file for each font, made by the makefont command of gofpdf.
+//
+// # Acknowledgments
+//
+// Laurent Le Goff wrote this library, inspired by Postscript and the HTML5
+// canvas. He implemented the image and OpenGL backends with the [freetype-go]
+// package. He also created a pure Go [Postscript interpreter], which can read
+// Postscript files and draw them to a draw2d graphic context. Stani Michiels
+// implemented the pdf backend with the [gofpdf] package. Drahoslav Bednář
+// implemented the svg backend.
+//
 // draw2d is released under the BSD license.
 //
-// Features
-//
-// Operations in draw2d include stroking and filling polygons, arcs,
-// Bézier curves, drawing images and text rendering with truetype fonts.
-// All drawing operations can be transformed by affine transformations
-// (scale, rotation, translation).
-//
-// Package draw2d follows the conventions of http://www.w3.org/TR/2dcontext for coordinate system, angles, etc...
-//
-// Installation
-//
-// To install or update the package draw2d on your system, run:
-//   go get -u github.com/llgcode/draw2d
-//
-// Quick Start
-//
-// Package draw2d itself provides a graphic context that can draw vector
-// graphics and text on an image canvas. The following Go code
-// generates a simple drawing and saves it to an image file:
-//		package main
-//
-// 		import (
-// 			"github.com/llgcode/draw2d/draw2dimg"
-// 			"image"
-// 			"image/color"
-// 		)
-//
-// 		func main() {
-// 			// Initialize the graphic context on an RGBA image
-// 			dest := image.NewRGBA(image.Rect(0, 0, 297, 210.0))
-// 			gc := draw2dimg.NewGraphicContext(dest)
-//
-// 			// Set some properties
-// 			gc.SetFillColor(color.RGBA{0x44, 0xff, 0x44, 0xff})
-// 			gc.SetStrokeColor(color.RGBA{0x44, 0x44, 0x44, 0xff})
-// 			gc.SetLineWidth(5)
-//
-// 			// Draw a closed shape
-// 			gc.MoveTo(10, 10) // should always be called first for a new path
-// 			gc.LineTo(100, 50)
-// 			gc.QuadCurveTo(100, 10, 10, 10)
-// 			gc.Close()
-// 			gc.FillStroke()
-//
-// 			// Save to file
-// 			draw2dimg.SaveToPngFile("hello.png", dest)
-// 		}
-//
-//
-// There are more examples here:
-// https://github.com/llgcode/draw2d/tree/master/samples
-//
-// Drawing on pdf documents is provided by the draw2dpdf package.
-// Drawing on opengl is provided by the draw2dgl package.
-// See subdirectories at the bottom of this page.
-//
-// Testing
-//
-// The samples are run as tests from the root package folder `draw2d` by:
-//   go test ./...
-//
-// Or if you want to run with test coverage:
-//   go test -cover ./... | grep -v "no test"
-//
-// This will generate output by the different backends in the output folder.
-//
-// Acknowledgments
-//
-// Laurent Le Goff wrote this library, inspired by Postscript and
-// HTML5 canvas. He implemented the image and opengl backend with the
-// freetype-go package. Also he created a pure go Postscript
-// interpreter, which can read postscript images and draw to a draw2d
-// graphic context (https://github.com/llgcode/ps). Stani Michiels
-// implemented the pdf backend with the gofpdf package.
-//
-// Packages using draw2d
-//
-// - https://github.com/llgcode/ps: Postscript interpreter written in Go
-//
-// - https://github.com/gonum/plot: drawing plots in Go
-//
-// - https://github.com/muesli/smartcrop: content aware image cropping
-//
-// - https://github.com/peterhellberg/karta: drawing Voronoi diagrams
-//
-// - https://github.com/vdobler/chart: basic charts in Go
+// [HTML Canvas 2D Context]: https://html.spec.whatwg.org/multipage/canvas.html
+// [samples]: https://github.com/llgcode/draw2d/tree/master/samples
+// [freetype-go]: https://github.com/golang/freetype
+// [Postscript interpreter]: https://github.com/llgcode/ps
+// [gofpdf]: https://github.com/jung-kurt/gofpdf
 package draw2d
 
 import "image/color"
