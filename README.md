@@ -167,6 +167,8 @@ Packages using draw2d
 - [ps](https://github.com/llgcode/ps): PostScript interpreter written in Go
 - [karta](https://github.com/peterhellberg/karta): drawing Voronoi diagrams
 - [chart](https://github.com/vdobler/chart): basic charts in Go
+- [sdfx](https://github.com/deadsy/sdfx): a simple CAD package
+- [gotree](https://github.com/evolbioinfo/gotree): command line tools to manipulate phylogenetic trees
 
 See [pkg.go.dev](https://pkg.go.dev/github.com/llgcode/draw2d/draw2dimg?tab=importedby) for more of them.
 
