@@ -81,8 +81,6 @@ Samples
 
 The samples that draw text need the fonts of [resource/font](../resource/font): call `draw2d.SetFontFolder` with the path of this folder first.
 
-[appengine](appengine) is a server for the first version of Google App Engine. It does not build with the current tools.
-
 OpenGL
 ------
 
