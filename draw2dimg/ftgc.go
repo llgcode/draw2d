@@ -179,12 +179,8 @@ func (gc *GraphicContext) StrokeStringAt(text string, x, y float64) (width float
 }
 
 func (gc *GraphicContext) loadCurrentFont() (*truetype.Font, error) {
-	font, err := gc.FontCache.Load(gc.Current.FontData)
-	if err != nil {
-		font, err = gc.FontCache.Load(draw2dbase.DefaultFontData)
-	}
+	font, err := gc.LoadFont(gc.FontCache)
 	if font != nil {
-		gc.SetFont(font)
 		gc.SetFontSize(gc.Current.FontSize)
 	}
 	return font, err
@@ -290,11 +286,6 @@ func (gc *GraphicContext) SetFilter(filter ImageFilter) {
 func (gc *GraphicContext) SetDPI(dpi int) {
 	gc.DPI = dpi
 	gc.recalc()
-}
-
-// SetFont sets the font used to draw text.
-func (gc *GraphicContext) SetFont(font *truetype.Font) {
-	gc.Current.Font = font
 }
 
 // SetFontSize sets the font size in points (as in ``a 12 point font'').

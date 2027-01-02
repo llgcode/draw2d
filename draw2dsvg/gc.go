@@ -110,11 +110,6 @@ func (gc *GraphicContext) GetDPI() int {
 	return gc.DPI
 }
 
-// SetFont sets the font used to draw text.
-func (gc *GraphicContext) SetFont(font *truetype.Font) {
-	gc.Current.Font = font
-}
-
 // SetFontSize sets the font size in points (as in “a 12 point font”).
 func (gc *GraphicContext) SetFontSize(fontSize float64) {
 	gc.Current.FontSize = fontSize
@@ -265,7 +260,7 @@ func (gc *GraphicContext) drawString(text string, drawType drawType, x, y float6
 	svgText.FontSize = gc.Current.FontSize
 	svgText.X = x
 	svgText.Y = y
-	svgText.FontFamily = gc.Current.FontData.Name
+	svgText.FontFamily = gc.fontFamily()
 
 	// attach to group
 	group.Texts = []*Text{&svgText}
@@ -319,7 +314,7 @@ func (gc *GraphicContext) newMask(x, y, width, height int) *Mask {
 // Embed svg font definition to svg tree itself
 // Or update existing if already exists for curent font data
 func (gc *GraphicContext) embedSvgFont(text string) *Font {
-	fontName := gc.Current.FontData.Name
+	fontName := gc.fontFamily()
 	gc.loadCurrentFont()
 
 	// find or create font Element
@@ -371,13 +366,25 @@ filling:
 	return svgFont
 }
 
-func (gc *GraphicContext) loadCurrentFont() (*truetype.Font, error) {
-	font, err := gc.FontCache.Load(gc.Current.FontData)
-	if err != nil {
-		font, err = gc.FontCache.Load(draw2dbase.DefaultFontData)
+// fontFamily returns the name of the current font in the svg
+func (gc *GraphicContext) fontFamily() string {
+	if gc.Current.FontID == 0 {
+		return gc.Current.FontData.Name
 	}
+	var nameID truetype.NameID = truetype.NameIDFontFamily
+	if gc.svg.FontMode == SvgFontMode {
+		// embedded fonts of the same family need different names
+		nameID = truetype.NameIDFontFullName
+	}
+	if name := gc.Current.Font.Name(nameID); name != "" {
+		return name
+	}
+	return "font-" + strconv.Itoa(gc.Current.FontID)
+}
+
+func (gc *GraphicContext) loadCurrentFont() (*truetype.Font, error) {
+	font, err := gc.LoadFont(gc.FontCache)
 	if font != nil {
-		gc.SetFont(font)
 		gc.SetFontSize(gc.Current.FontSize)
 	}
 	return font, err

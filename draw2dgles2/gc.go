@@ -149,19 +149,11 @@ func (b *contourBuilder) Close()    {}
 func (b *contourBuilder) End()      {}
 
 func (gc *GraphicContext) loadCurrentFont() (*truetype.Font, error) {
-	font, err := gc.FontCache.Load(gc.Current.FontData)
-	if err != nil {
-		font, err = gc.FontCache.Load(draw2dbase.DefaultFontData)
-	}
+	font, err := gc.LoadFont(gc.FontCache)
 	if font != nil {
-		gc.SetFont(font)
 		gc.SetFontSize(gc.Current.FontSize)
 	}
 	return font, err
-}
-
-func (gc *GraphicContext) SetFont(font *truetype.Font) {
-	gc.Current.Font = font
 }
 
 func (gc *GraphicContext) SetFontSize(fontSize float64) {
