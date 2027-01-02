@@ -26,8 +26,8 @@ Each output has its own package, which provides a `GraphicContext`:
 | [draw2dimg](draw2dimg) | images | pure Go |
 | [draw2dpdf](draw2dpdf) | PDF documents | pure Go |
 | [draw2dsvg](draw2dsvg) | SVG files | pure Go |
-| [draw2dgl](draw2dgl) | OpenGL | needs cgo, OpenGL 2.1 and its fixed-function pipeline |
-| [draw2dgles2](draw2dgles2) | OpenGL | needs cgo, uses shaders with OpenGL 3.2 or OpenGL ES 2.0 |
+| [draw2dgl](draw2dgl) | OpenGL | for a program that already uses OpenGL 2.1; smooth edges without multisampling, but no images; needs cgo |
+| [draw2dgles2](draw2dgles2) | OpenGL | for a new program, either a 2D application or 2D over a 3D scene, with OpenGL 3.2 or OpenGL ES 2.0; faster on large drawings; needs cgo |
 
 [draw2dkit](draw2dkit) adds helpers to draw rectangles, rounded rectangles, circles and ellipses with any of them.
 
